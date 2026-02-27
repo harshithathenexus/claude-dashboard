@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude Usage Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary:    #070711;
+      --bg-secondary:  #0e0e1f;
+      --bg-card:       #12122a;
+      --bg-card-hover: #161630;
+      --border:        rgba(255,255,255,0.07);
+      --border-hover:  rgba(255,255,255,0.15);
+      --text-primary:  #f0f0ff;
+      --text-secondary:#8888aa;
+      --text-muted:    #555575;
+      --purple:        #7c3aed;
+      --purple-light:  #a855f7;
+      --blue:          #3b82f6;
+      --cyan:          #06b6d4;
+      --critical:      #ef4444;
+      --critical-bg:   rgba(239,68,68,0.1);
+      --warning:       #f59e0b;
+      --warning-bg:    rgba(245,158,11,0.1);
+      --healthy:       #10b981;
+      --healthy-bg:    rgba(16,185,129,0.1);
+      --unknown:       #6b7280;
+      --unknown-bg:    rgba(107,114,128,0.1);
+      --radius:        14px;
+      --radius-sm:     8px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Scrollbar ──────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+    ::-webkit-scrollbar-thumb { background: var(--purple); border-radius: 3px; }
+
+    /* ── Background glow ────────────────────────── */
+    .bg-glow {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(124,58,237,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(59,130,246,0.10) 0%, transparent 60%);
+    }
+
+    /* ── Layout ─────────────────────────────────── */
+    .app { position: relative; z-index: 1; min-height: 100vh; }
+
+    .container { max-width: 1600px; margin: 0 auto; padding: 0 24px; }
+
+    /* ── Header ─────────────────────────────────── */
+    .header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(7,7,17,0.85);
+      backdrop-filter: blur(20px);
+      position: sticky; top: 0; z-index: 100;
+      padding: 16px 0;
+    }
+
+    .header-inner {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 14px; }
+
+    .logo {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--purple), var(--blue));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; box-shadow: 0 4px 20px rgba(124,58,237,0.4);
+    }
+
+    .header-title { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+    .header-title span { background: linear-gradient(135deg, var(--purple-light), var(--blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+    .header-right { display: flex; align-items: center; gap: 12px; }
+
+    .last-updated {
+      font-size: 12px; color: var(--text-secondary);
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 20px;
+    }
+    .last-updated span { color: var(--cyan); }
+
+    .auto-badge {
+      font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 20px;
+      background: rgba(16,185,129,0.15); color: var(--healthy);
+      border: 1px solid rgba(16,185,129,0.3);
+      display: flex; align-items: center; gap: 5px;
+    }
+    .auto-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--healthy); animation: pulse 2s infinite; }
+
+    .btn-scrape {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 18px; border-radius: 10px; border: none; cursor: pointer;
+      font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600;
+      background: linear-gradient(135deg, var(--purple), var(--blue));
+      color: #fff; transition: all 0.2s; box-shadow: 0 4px 15px rgba(124,58,237,0.35);
+    }
+    .btn-scrape:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(124,58,237,0.5); }
+    .btn-scrape:active { transform: translateY(0); }
+    .btn-scrape.loading { opacity: 0.7; cursor: not-allowed; }
+    .btn-scrape .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; }
+
+    /* ── Summary strip ───────────────────────────── */
+    .summary-strip { padding: 24px 0 8px; }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+
+    .stat-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px 20px;
+      transition: all 0.25s; position: relative; overflow: hidden;
+    }
+    .stat-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: var(--accent, var(--purple));
+    }
+    .stat-card:hover { border-color: var(--border-hover); transform: translateY(-2px); }
+
+    .stat-label { font-size: 11px; font-weight: 500; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+    .stat-value { font-size: 28px; font-weight: 800; color: var(--text-primary); letter-spacing: -1px; }
+    .stat-value.critical { color: var(--critical); }
+    .stat-value.warning  { color: var(--warning); }
+    .stat-value.healthy  { color: var(--healthy); }
+    .stat-value.purple   { color: var(--purple-light); }
+    .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+    /* ── Filter bar ─────────────────────────────── */
+    .filter-bar { padding: 16px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+    .filter-tabs { display: flex; gap: 6px; background: var(--bg-secondary); border: 1px solid var(--border); padding: 4px; border-radius: 10px; }
+
+    .filter-tab {
+      padding: 7px 16px; border-radius: 7px; border: none; cursor: pointer;
+      font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600;
+      color: var(--text-secondary); background: transparent; transition: all 0.18s;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .filter-tab:hover { color: var(--text-primary); background: rgba(255,255,255,0.05); }
+    .filter-tab.active { background: var(--purple); color: #fff; box-shadow: 0 2px 10px rgba(124,58,237,0.4); }
+
+    .filter-tab .count { background: rgba(255,255,255,0.2); padding: 1px 7px; border-radius: 10px; font-size: 11px; }
+
+    .search-box {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--bg-secondary); border: 1px solid var(--border);
+      border-radius: 9px; padding: 8px 14px; transition: border-color 0.2s;
+    }
+    .search-box:focus-within { border-color: var(--purple); }
+    .search-box input { background: none; border: none; outline: none; color: var(--text-primary); font-size: 13px; font-family: 'Inter', sans-serif; width: 200px; }
+    .search-box input::placeholder { color: var(--text-muted); }
+    .search-icon { color: var(--text-muted); font-size: 14px; }
+
+    /* ── Account grid ───────────────────────────── */
+    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .section-title { font-size: 13px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.8px; }
+
+    .accounts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 16px;
+      padding-bottom: 48px;
+    }
+
+    /* ── Account card ───────────────────────────── */
+    .account-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      transition: all 0.25s;
+      position: relative;
+      overflow: hidden;
+      cursor: default;
+    }
+    .account-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: var(--card-accent, var(--purple));
+      transition: height 0.2s;
+    }
+    .account-card:hover {
+      border-color: var(--border-hover);
+      background: var(--bg-card-hover);
+      transform: translateY(-3px);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+    }
+    .account-card:hover::before { height: 4px; }
+
+    .account-card.critical { --card-accent: var(--critical); border-color: rgba(239,68,68,0.15); }
+    .account-card.warning  { --card-accent: var(--warning);  border-color: rgba(245,158,11,0.15); }
+    .account-card.healthy  { --card-accent: var(--healthy);  }
+    .account-card.unknown  { --card-accent: var(--unknown);  }
+    .account-card.needs_login { --card-accent: var(--blue); }
+
+    .account-card.critical { box-shadow: 0 0 20px rgba(239,68,68,0.06); }
+    .account-card.warning  { box-shadow: 0 0 20px rgba(245,158,11,0.06); }
+
+    /* Card header */
+    .card-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+    .card-left { display: flex; align-items: center; gap: 12px; }
+
+    .avatar {
+      width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: 700; letter-spacing: -0.5px;
+    }
+
+    .card-name { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 2px; }
+    .card-email { font-size: 11px; color: var(--text-muted); }
+
+    .card-actions { display: flex; gap: 6px; }
+    .btn-icon {
+      width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03); cursor: pointer; display: flex;
+      align-items: center; justify-content: center; font-size: 13px;
+      transition: all 0.15s; color: var(--text-secondary);
+    }
+    .btn-icon:hover { background: rgba(255,255,255,0.08); border-color: var(--border-hover); color: var(--text-primary); }
+
+    /* Status badge */
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 20px; font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 14px;
+    }
+    .status-badge::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .status-badge.critical { background: var(--critical-bg); color: var(--critical); border: 1px solid rgba(239,68,68,0.3); }
+    .status-badge.critical::before { animation: pulse 1.5s infinite; }
+    .status-badge.warning  { background: var(--warning-bg);  color: var(--warning);  border: 1px solid rgba(245,158,11,0.3); }
+    .status-badge.healthy  { background: var(--healthy-bg);  color: var(--healthy);  border: 1px solid rgba(16,185,129,0.3); }
+    .status-badge.unknown  { background: var(--unknown-bg);  color: var(--unknown);  border: 1px solid rgba(107,114,128,0.3); }
+    .status-badge.needs_login { background: rgba(59,130,246,0.1); color: var(--blue); border: 1px solid rgba(59,130,246,0.3); }
+    .status-badge.error    { background: rgba(239,68,68,0.1); color: var(--critical); border: 1px solid rgba(239,68,68,0.3); }
+
+    /* Progress rows */
+    .progress-row { margin-bottom: 14px; }
+    .progress-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .progress-label { font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+    .progress-pct { font-size: 12px; font-weight: 700; }
+
+    .progress-track {
+      height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; border-radius: 3px; transition: width 1s cubic-bezier(0.4,0,0.2,1);
+      position: relative; overflow: hidden;
+    }
+    .progress-fill::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      animation: shimmer 2s infinite;
+    }
+
+    .progress-fill.critical { background: linear-gradient(90deg, #ef4444, #f87171); }
+    .progress-fill.warning  { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .progress-fill.healthy  { background: linear-gradient(90deg, #10b981, #34d399); }
+    .progress-fill.opus     { background: linear-gradient(90deg, var(--purple), var(--purple-light)); }
+    .progress-fill.zero     { background: rgba(255,255,255,0.1); }
+
+    /* Reset timers */
+    .reset-row { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .reset-item { text-align: center; flex: 1; }
+    .reset-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
+    .reset-value { font-size: 11px; font-weight: 600; color: var(--cyan); }
+
+    .card-footer { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; }
+    .last-seen { font-size: 10px; color: var(--text-muted); }
+    .last-seen span { color: var(--text-secondary); }
+
+    /* ── No results ─────────────────────────────── */
+    .no-results { text-align: center; padding: 80px 20px; color: var(--text-secondary); }
+    .no-results .icon { font-size: 48px; margin-bottom: 16px; }
+    .no-results h3 { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+    .no-results p { font-size: 14px; color: var(--text-muted); }
+
+    /* ── Total cost banner ──────────────────────── */
+    .cost-banner {
+      background: linear-gradient(135deg, rgba(124,58,237,0.12), rgba(59,130,246,0.12));
+      border: 1px solid rgba(124,58,237,0.2); border-radius: var(--radius);
+      padding: 16px 24px; margin: 8px 0 20px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    }
+    .cost-banner-left { display: flex; align-items: center; gap: 12px; }
+    .cost-icon { font-size: 22px; }
+    .cost-text h3 { font-size: 14px; font-weight: 700; }
+    .cost-text p { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+    .cost-amount { font-size: 24px; font-weight: 800; background: linear-gradient(135deg, var(--purple-light), var(--cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+    /* ── Animations ─────────────────────────────── */
+    @keyframes spin    { to { transform: rotate(360deg); } }
+    @keyframes pulse   { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+    @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(200%); } }
+    @keyframes fadeIn  { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
+    @keyframes countUp { from { opacity:0; } to { opacity:1; } }
+
+    .account-card { animation: fadeIn 0.4s ease both; }
+
+    /* ── Responsive ─────────────────────────────── */
+    @media (max-width: 640px) {
+      .header-title { font-size: 16px; }
+      .last-updated, .auto-badge { display: none; }
+      .accounts-grid { grid-template-columns: 1fr; }
+      .filter-tabs { flex-wrap: wrap; }
+      .search-box input { width: 140px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useMemo } = React;
+
+    // ─── Mock data ─────────────────────────────────────────────────────────
+    const ACCOUNTS_DATA = [
+      { id:1, name:'Harshitha', email:'harshitha@thenexushub.ai', sessionPct:100, weeklyPct:10, sonnetPct:0, opusPct:null, sessionReset:'3h 10m', weeklyReset:'Fri 9:30 AM', status:'critical', lastSeen:'just now' },
+      { id:2, name:'Sushmitha', email:'sushmitha@thenexushub.ai', sessionPct:100, weeklyPct:9,  sonnetPct:1, opusPct:null, sessionReset:'3h 06m', weeklyReset:'Fri 9:30 AM', status:'critical', lastSeen:'just now' },
+    ];
+
+    // ─── Helpers ───────────────────────────────────────────────────────────
+    const AVATAR_COLORS = [
+      ['#7c3aed','#a855f7'], ['#3b82f6','#60a5fa'], ['#10b981','#34d399'],
+      ['#f59e0b','#fbbf24'], ['#ef4444','#f87171'], ['#06b6d4','#22d3ee'],
+      ['#8b5cf6','#c084fc'], ['#ec4899','#f472b6'],
+    ];
+
+    function getAvatarColors(id) {
+      return AVATAR_COLORS[(id - 1) % AVATAR_COLORS.length];
+    }
+
+    function getInitials(name) {
+      return name.split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2);
+    }
+
+    function getPctClass(pct) {
+      if (pct >= 90) return 'critical';
+      if (pct >= 60) return 'warning';
+      if (pct === 0) return 'zero';
+      return 'healthy';
+    }
+
+    function getStatusLabel(status) {
+      const map = { critical:'Critical', warning:'Warning', healthy:'Healthy', unknown:'Unknown', needs_login:'Needs Login', error:'Error' };
+      return map[status] || status;
+    }
+
+    // ─── ProgressBar ───────────────────────────────────────────────────────
+    function ProgressBar({ label, pct, colorClass }) {
+      const [width, setWidth] = useState(0);
+      useEffect(() => { const t = setTimeout(() => setWidth(pct), 200); return () => clearTimeout(t); }, [pct]);
+      const cls = colorClass || getPctClass(pct);
+      const color = cls === 'critical' ? 'var(--critical)' : cls === 'warning' ? 'var(--warning)' : cls === 'healthy' ? 'var(--healthy)' : 'var(--text-muted)';
+      return (
+        <div className="progress-row">
+          <div className="progress-header">
+            <span className="progress-label">{label}</span>
+            <span className="progress-pct" style={{color}}>{pct}%</span>
+          </div>
+          <div className="progress-track">
+            <div className={`progress-fill ${cls}`} style={{width: `${width}%`}} />
+          </div>
+        </div>
+      );
+    }
+
+    // ─── AccountCard ───────────────────────────────────────────────────────
+    function AccountCard({ account, delay }) {
+      const [colors] = useState(getAvatarColors(account.id));
+      return (
+        <div className={`account-card ${account.status}`} style={{animationDelay: `${delay}ms`}}>
+          <div className="card-header">
+            <div className="card-left">
+              <div className="avatar" style={{background: `linear-gradient(135deg, ${colors[0]}, ${colors[1]})`}}>
+                {getInitials(account.name)}
+              </div>
+              <div>
+                <div className="card-name">{account.name}</div>
+                <div className="card-email">{account.email}</div>
+              </div>
+            </div>
+            <div className="card-actions">
+              <button className="btn-icon" title="Take screenshot">📸</button>
+              <button className="btn-icon" title="View details">⋯</button>
+            </div>
+          </div>
+
+          <div className={`status-badge ${account.status}`}>
+            {getStatusLabel(account.status)}
+          </div>
+
+          {account.status !== 'needs_login' && account.status !== 'error' ? (
+            <>
+              <ProgressBar label="Session (5h)" pct={account.sessionPct} />
+              <ProgressBar label="Weekly"        pct={account.weeklyPct} />
+              {account.sonnetPct > 0 && <ProgressBar label="Sonnet" pct={account.sonnetPct} />}
+              {account.opusPct !== null && <ProgressBar label="Opus" pct={account.opusPct} colorClass="opus" />}
+              <div className="reset-row">
+                <div className="reset-item">
+                  <div className="reset-label">Session Reset</div>
+                  <div className="reset-value">⏱ {account.sessionReset}</div>
+                </div>
+                <div className="reset-item">
+                  <div className="reset-label">Weekly Reset</div>
+                  <div className="reset-value">📅 {account.weeklyReset}</div>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div style={{padding:'20px 0', textAlign:'center', color:'var(--text-muted)', fontSize:'13px'}}>
+              {account.status === 'needs_login' ? '🔐 Session expired — needs login' : '⚠️ Scrape error — retry pending'}
+            </div>
+          )}
+
+          <div className="card-footer">
+            <span className="last-seen">Updated <span>{account.lastSeen}</span></span>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Main App ──────────────────────────────────────────────────────────
+    function App() {
+      const [accounts, setAccounts] = useState(ACCOUNTS_DATA);
+      const [filter, setFilter] = useState('all');
+      const [search, setSearch] = useState('');
+      const [scraping, setScraping] = useState(false);
+      const [lastUpdated, setLastUpdated] = useState(new Date());
+      const [nextScrape, setNextScrape] = useState(30);
+
+      // Load real usage data from JSON written by Playwright
+      useEffect(() => {
+        fetch('usage-data.json?t=' + Date.now())
+          .then(r => r.json())
+          .then(json => {
+            setLastUpdated(new Date(json.lastUpdated));
+            setAccounts(prev => prev.map(acc => {
+              const live = json.accounts.find(a => a.name === acc.name);
+              return live ? { ...acc, ...live } : acc;
+            }));
+          })
+          .catch(() => {}); // silently ignore if file not yet generated
+      }, []);
+
+      // Countdown to next auto-scrape
+      useEffect(() => {
+        const t = setInterval(() => {
+          setNextScrape(n => {
+            if (n <= 1) { setLastUpdated(new Date()); return 30; }
+            return n - 1;
+          });
+        }, 60000);
+        return () => clearInterval(t);
+      }, []);
+
+      const handleScrape = useCallback(() => {
+        setScraping(true);
+        setTimeout(() => { setScraping(false); setLastUpdated(new Date()); setNextScrape(30); }, 3000);
+      }, []);
+
+      // Stats
+      const stats = useMemo(() => {
+        const active = accounts.filter(a => a.status !== 'needs_login' && a.status !== 'error');
+        const critical   = accounts.filter(a => a.status === 'critical').length;
+        const warning    = accounts.filter(a => a.status === 'warning').length;
+        const healthy    = accounts.filter(a => a.status === 'healthy').length;
+        const issues     = accounts.filter(a => ['critical','warning','needs_login','error'].includes(a.status)).length;
+        const avgSession = active.length ? Math.round(active.reduce((s,a) => s + a.sessionPct, 0) / active.length) : 0;
+        const avgWeekly  = active.length ? Math.round(active.reduce((s,a) => s + a.weeklyPct,  0) / active.length) : 0;
+        return { critical, warning, healthy, issues, avgSession, avgWeekly };
+      }, [accounts]);
+
+      // Filter + search
+      const visible = useMemo(() => {
+        let list = accounts;
+        if (filter === 'critical')   list = list.filter(a => a.status === 'critical');
+        else if (filter === 'warning') list = list.filter(a => a.status === 'warning');
+        else if (filter === 'issues')  list = list.filter(a => ['critical','warning','needs_login','error'].includes(a.status));
+        else if (filter === 'healthy') list = list.filter(a => a.status === 'healthy');
+        if (search.trim()) {
+          const q = search.toLowerCase();
+          list = list.filter(a => a.name.toLowerCase().includes(q) || a.email.toLowerCase().includes(q));
+        }
+        return list;
+      }, [accounts, filter, search]);
+
+      const fmt = d => d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+      const filterCounts = {
+        all:      accounts.length,
+        critical: stats.critical,
+        warning:  stats.warning,
+        issues:   stats.issues,
+        healthy:  stats.healthy,
+      };
+
+      return (
+        <div className="app">
+          <div className="bg-glow" />
+
+          {/* Header */}
+          <header className="header">
+            <div className="container">
+              <div className="header-inner">
+                <div className="header-left">
+                  <div className="logo">🤖</div>
+                  <div className="header-title">Claude <span>Usage Dashboard</span></div>
+                </div>
+                <div className="header-right">
+                  <div className="auto-badge">Auto · {nextScrape}m</div>
+                  <div className="last-updated">Updated at <span>{fmt(lastUpdated)}</span></div>
+                  <button className={`btn-scrape ${scraping ? 'loading' : ''}`} onClick={handleScrape} disabled={scraping}>
+                    {scraping ? <><span className="spinner" /> Scraping…</> : <>⚡ Scrape Now</>}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          <div className="container">
+            {/* Summary grid */}
+            <div className="summary-strip">
+              <div className="summary-grid">
+                <div className="stat-card" style={{'--accent':'var(--purple-light)'}}>
+                  <div className="stat-label">Total Accounts</div>
+                  <div className="stat-value purple">{accounts.length}</div>
+                  <div className="stat-sub">All profiles tracked</div>
+                </div>
+                <div className="stat-card" style={{'--accent':'var(--critical)'}}>
+                  <div className="stat-label">Critical</div>
+                  <div className="stat-value critical">{stats.critical}</div>
+                  <div className="stat-sub">≥ 90% session used</div>
+                </div>
+                <div className="stat-card" style={{'--accent':'var(--warning)'}}>
+                  <div className="stat-label">Warning</div>
+                  <div className="stat-value warning">{stats.warning}</div>
+                  <div className="stat-sub">60–89% session used</div>
+                </div>
+                <div className="stat-card" style={{'--accent':'var(--healthy)'}}>
+                  <div className="stat-label">Healthy</div>
+                  <div className="stat-value healthy">{stats.healthy}</div>
+                  <div className="stat-sub">&lt; 60% session used</div>
+                </div>
+                <div className="stat-card" style={{'--accent':'var(--cyan)'}}>
+                  <div className="stat-label">Avg Session</div>
+                  <div className={`stat-value ${getPctClass(stats.avgSession)}`}>{stats.avgSession}%</div>
+                  <div className="stat-sub">Across active accounts</div>
+                </div>
+                <div className="stat-card" style={{'--accent':'var(--blue)'}}>
+                  <div className="stat-label">Avg Weekly</div>
+                  <div className={`stat-value ${getPctClass(stats.avgWeekly)}`}>{stats.avgWeekly}%</div>
+                  <div className="stat-sub">Across active accounts</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Cost banner */}
+            <div className="cost-banner">
+              <div className="cost-banner-left">
+                <div className="cost-icon">💰</div>
+                <div className="cost-text">
+                  <h3>Monthly Subscription Cost</h3>
+                  <p>{accounts.length} accounts × $20/mo (Pro plan)</p>
+                </div>
+              </div>
+              <div className="cost-amount">${(accounts.length * 20).toLocaleString()}/mo</div>
+            </div>
+
+            {/* Filter bar */}
+            <div className="filter-bar">
+              <div className="filter-tabs">
+                {['all','critical','warning','issues','healthy'].map(f => (
+                  <button key={f} className={`filter-tab ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
+                    {f === 'all' ? 'All' : f === 'needs_login' ? 'Needs Login' : f.charAt(0).toUpperCase() + f.slice(1)}
+                    <span className="count">{filterCounts[f]}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="search-box">
+                <span className="search-icon">🔍</span>
+                <input
+                  type="text"
+                  placeholder="Search accounts…"
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* Account grid */}
+            <div className="section-header">
+              <span className="section-title">
+                {visible.length} account{visible.length !== 1 ? 's' : ''} shown
+              </span>
+            </div>
+
+            {visible.length === 0 ? (
+              <div className="no-results">
+                <div className="icon">🔍</div>
+                <h3>No accounts found</h3>
+                <p>Try adjusting your search or filter</p>
+              </div>
+            ) : (
+              <div className="accounts-grid">
+                {visible.map((acc, i) => (
+                  <AccountCard key={acc.id} account={acc} delay={i * 40} />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

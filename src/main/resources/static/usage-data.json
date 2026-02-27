@@ -1,0 +1,29 @@
+{
+  "lastUpdated": "2026-02-27T05:53:15.319Z",
+  "accounts": [
+    {
+      "id": 1,
+      "name": "Harshitha",
+      "sessionPct": 100,
+      "sessionReset": "3h 10m",
+      "weeklyPct": 9,
+      "weeklyReset": "Fri 9:30 AM",
+      "sonnetPct": 1,
+      "sonnetReset": "Fri 9:30 AM",
+      "status": "critical",
+      "lastSeen": "just now"
+    },
+    {
+      "id": 2,
+      "name": "Sushmitha",
+      "sessionPct": 100,
+      "sessionReset": "3h 6m",
+      "weeklyPct": 9,
+      "weeklyReset": "Fri 9:30 AM",
+      "sonnetPct": 1,
+      "sonnetReset": "Fri 9:30 AM",
+      "status": "critical",
+      "lastSeen": "just now"
+    }
+  ]
+}
